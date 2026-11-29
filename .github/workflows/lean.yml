@@ -2,6 +2,7 @@ name: Lean Comparator verification
 
 on:
   push:
+    branches-ignore: [ci/registered-packet-diagnostics]
   pull_request:
   workflow_dispatch:
 

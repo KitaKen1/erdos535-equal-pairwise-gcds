@@ -1,0 +1,77 @@
+name: Diagnose the registered-packet assembly
+
+on:
+  push:
+    branches: [ci/registered-packet-diagnostics]
+
+permissions:
+  actions: read
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  OPENAI_MATH_COMMIT: 3344da59991ed94f9ba711217b29c1d760badfa6
+  LEAN_TOOLCHAIN: leanprover/lean4:v4.34.1
+  LEAN_NUM_THREADS: "1"
+  PACKET_MODULE: OAI.Computability.BorderVNP.DiagonalCalendarGuardedRegisteredPacket
+
+jobs:
+  assembly:
+    name: Build the registered-packet assembly from its source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 48
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install elan
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL https://elan.lean-lang.org/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none --no-modify-path
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Prepare the pinned OpenAI source
+        run: bash verification/setup_upstream.sh
+      - name: Restore the same OpenAI checkpoint as the main audit
+        uses: actions/cache/restore@v6
+        with:
+          key: erdos535-openai-Linux-X64-3344da59991ed94f9ba711217b29c1d760badfa6-45916256711-1-final
+          fail-on-cache-miss: true
+          path: |
+            ${{ runner.temp }}/openai-math/lean/.lake/build
+            ${{ runner.temp }}/openai-math/lean/.lake/packages/lemmata/lean/.lake/build
+            ${{ runner.temp }}/openai-math/lean/.lake/packages/fixed-point-theorems/.lake/build
+      - name: Download the main run's additional dependencies
+        uses: actions/download-artifact@v8
+        with:
+          pattern: frontier-1-*
+          path: ${{ runner.temp }}/frontier
+          run-id: 46211804150
+          github-token: ${{ github.token }}
+      - name: Download the main run's three independently checked proofs
+        uses: actions/download-artifact@v8
+        with:
+          pattern: packet-*-1-*
+          path: ${{ runner.temp }}/packet
+          run-id: 46211804150
+          github-token: ${{ github.token }}
+      - name: Assemble only the registered packet
+        run: |
+          cd "$RUNNER_TEMP/openai-math/lean"
+          shopt -s nullglob
+          for archive in "$RUNNER_TEMP"/frontier/*/modules.tar.zst; do
+            tar --zstd --no-same-owner --no-same-permissions -xf "$archive"
+          done
+          for part in base-1-inputs part-1-Rule part-1-Receipt part-1-Kept; do
+            tar --zstd --no-same-owner --no-same-permissions -xf "$RUNNER_TEMP/packet/packet-$part/packet.tar.zst"
+          done
+          target=".lake/build/lib/lean/${PACKET_MODULE//./\/}"
+          rm -f -- "$target.olean" "$target.olean.server" "$target.olean.private"
+          bash "$GITHUB_WORKSPACE/verification/build_upstream.sh" 22m "+$PACKET_MODULE:olean"
+      - name: Print the assembled theorem's axioms
+        run: |
+          cd "$RUNNER_TEMP/openai-math/lean"
+          printf 'import %s\n#print axioms OAI.Computability.BorderVNP.Diagonal.SignedCalendarAt.guardedRegisteredPacket\n' "$PACKET_MODULE" > "$RUNNER_TEMP/PacketAudit.lean"
+          lake env lean "$RUNNER_TEMP/PacketAudit.lean"
