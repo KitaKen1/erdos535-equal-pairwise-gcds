@@ -1,4 +1,4 @@
-name: Diagnose the registered-packet assembly
+name: Locate the slow sunflower dependency
 
 on:
   push:
@@ -20,7 +20,7 @@ env:
 
 jobs:
   assembly:
-    name: Build the registered-packet assembly from its source
+    name: Observe the full sunflower build
     runs-on: ubuntu-24.04
     timeout-minutes: 48
     steps:
@@ -57,7 +57,7 @@ jobs:
           path: ${{ runner.temp }}/packet
           run-id: 46211804150
           github-token: ${{ github.token }}
-      - name: Assemble only the registered packet
+      - name: Record the Lean files active during the first 20 minutes
         run: |
           cd "$RUNNER_TEMP/openai-math/lean"
           shopt -s nullglob
@@ -69,9 +69,10 @@ jobs:
           done
           target=".lake/build/lib/lean/${PACKET_MODULE//./\/}"
           rm -f -- "$target.olean" "$target.olean.server" "$target.olean.private"
-          bash "$GITHUB_WORKSPACE/verification/build_upstream.sh" 22m "+$PACKET_MODULE:olean"
-      - name: Print the assembled theorem's axioms
-        run: |
-          cd "$RUNNER_TEMP/openai-math/lean"
-          printf 'import %s\n#print axioms OAI.Computability.BorderVNP.Diagonal.SignedCalendarAt.guardedRegisteredPacket\n' "$PACKET_MODULE" > "$RUNNER_TEMP/PacketAudit.lean"
-          lake env lean "$RUNNER_TEMP/PacketAudit.lean"
+          status=0
+          bash "$GITHUB_WORKSPACE/verification/build_upstream.sh" 20m +OAI.Combinatorics.Sunflower.FixedBase:olean || status=$?
+          if [[ "$status" == 124 ]]; then
+            echo 'The 20-minute observation finished. See the active Lean source lines above.'
+          elif [[ "$status" != 0 ]]; then
+            exit "$status"
+          fi
