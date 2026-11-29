@@ -10,10 +10,9 @@ case "$stage" in
   *) printf 'Unknown registered-packet build stage %s\n' "$stage" >&2; exit 2 ;;
 esac
 
-if [[ "$stage" != base ]]; then
-  target=".lake/build/lib/lean/${module//./\/}$suffix"
-  rm -f -- "$target.olean" "$target.olean.server" "$target.olean.private"
-fi
+# Check this stage from source even when the checkpoint already contains its output.
+target=".lake/build/lib/lean/${module//./\/}$suffix"
+rm -f -- "$target.olean" "$target.olean.server" "$target.olean.private"
 marker="$(mktemp)"
 trap 'rm -f "$marker"' EXIT
 bash "$GITHUB_WORKSPACE/verification/build_upstream.sh" 175m "+$module$suffix:olean"

@@ -141,16 +141,14 @@ run_cmd Lean.Elab.Command.liftTermElabM <| Erdos535.OpenAIPacket.build .assemble
 local elab "registeredGuardType%" : term =>
   return (← getConstInfo "Erdos535.OpenAIPacket._guarded".toName).type
 
-local elab "registeredGuardProof%" : term =>
-  return mkConst "Erdos535.OpenAIPacket._guarded".toName
-
 namespace OAI.Computability.BorderVNP.Diagonal
 
 private def registeredGuardStatement : Prop := registeredGuardType%
 
 /-- The protected registered runs yield a completed packet with the original signed
 column on the same raw pin, history, private assignment and native continuation. -/
-theorem SignedCalendarAt.guardedRegisteredPacket : registeredGuardStatement := registeredGuardProof%
+theorem SignedCalendarAt.guardedRegisteredPacket : registeredGuardStatement :=
+  @Erdos535.OpenAIPacket._guarded
 
 end OAI.Computability.BorderVNP.Diagonal
 """)
