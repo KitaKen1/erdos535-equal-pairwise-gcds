@@ -42,9 +42,16 @@ jobs:
   prepare-frontier:
     uses: ./.github/workflows/frontier.yml
 
-  audit-first:
+  registered-packet:
     needs: prepare-frontier
-    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/registered-packet.yml
+    with:
+      seed-cache: ${{ needs.prepare-frontier.outputs.cache-key }}
+      restore-frontier: ${{ needs.prepare-frontier.outputs.has-work == 'true' }}
+
+  audit-first:
+    needs: [prepare-frontier, registered-packet]
+    if: ${{ !cancelled() && needs.registered-packet.result == 'success' }}
     uses: ./.github/workflows/comparator.yml
     with:
       stage: first
@@ -113,6 +120,7 @@ jobs:
     if: ${{ !cancelled() }}
     needs:
       - reduction
+      - registered-packet
       - audit-first
       - audit-resume
       - audit-resume-2
@@ -124,10 +132,11 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       REDUCTION_RESULT: ${{ needs.reduction.result }}
+      PACKET_RESULT: ${{ needs.registered-packet.result }}
       PROOF_VERIFIED: ${{ contains(needs.*.outputs.verified, 'true') }}
     steps:
       - run: |
-          if [[ "$REDUCTION_RESULT" != success || "$PROOF_VERIFIED" != true ]]; then
+          if [[ "$REDUCTION_RESULT" != success || "$PACKET_RESULT" != success || "$PROOF_VERIFIED" != true ]]; then
             echo 'The run must verify the exact types, axioms and proofs of all three unconditional theorems.'
             exit 1
           fi

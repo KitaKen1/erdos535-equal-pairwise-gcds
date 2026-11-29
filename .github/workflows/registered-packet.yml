@@ -1,0 +1,133 @@
+name: Verify the split OpenAI registered packet
+
+on:
+  workflow_call:
+    inputs:
+      seed-cache:
+        type: string
+        required: true
+      restore-frontier:
+        type: boolean
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  OPENAI_MATH_COMMIT: 3344da59991ed94f9ba711217b29c1d760badfa6
+  LEAN_TOOLCHAIN: leanprover/lean4:v4.34.1
+  LEAN_NUM_THREADS: "1"
+
+jobs:
+  base:
+    name: Build the registered-packet prerequisites
+    runs-on: ubuntu-24.04
+    timeout-minutes: 205
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install elan
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL https://elan.lean-lang.org/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none --no-modify-path
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Prepare the pinned OpenAI source
+        run: bash verification/setup_upstream.sh
+      - name: Restore the OpenAI build checkpoint
+        if: inputs.seed-cache != ''
+        uses: actions/cache/restore@v6
+        with:
+          key: ${{ inputs.seed-cache }}
+          path: |
+            ${{ runner.temp }}/openai-math/lean/.lake/build
+            ${{ runner.temp }}/openai-math/lean/.lake/packages/lemmata/lean/.lake/build
+            ${{ runner.temp }}/openai-math/lean/.lake/packages/fixed-point-theorems/.lake/build
+      - name: Restore prerequisites produced by this run's parallel builds
+        if: inputs.restore-frontier
+        uses: actions/download-artifact@v8
+        with:
+          pattern: frontier-*
+          path: ${{ runner.temp }}/frontier
+      - name: Merge prerequisites
+        run: |
+          shopt -s nullglob
+          for archive in "$RUNNER_TEMP"/frontier/*/modules.tar.zst; do
+            tar --zstd --no-same-owner --no-same-permissions -xf "$archive" -C "$RUNNER_TEMP/openai-math/lean"
+          done
+      - name: Build the shared source modules
+        run: |
+          cd "$RUNNER_TEMP/openai-math/lean"
+          bash "$GITHUB_WORKSPACE/verification/openai_packet/build.sh" base "$RUNNER_TEMP/packet.tar.zst"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packet-base-${{ github.run_attempt }}-inputs
+          path: ${{ runner.temp }}/packet.tar.zst
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  check:
+    name: Check the ${{ matrix.part }} proof from source
+    needs: base
+    runs-on: ubuntu-24.04
+    timeout-minutes: 205
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [Rule, Receipt, Kept]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install elan
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL https://elan.lean-lang.org/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none --no-modify-path
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Prepare the pinned OpenAI source
+        run: bash verification/setup_upstream.sh
+      - name: Restore the OpenAI build checkpoint
+        if: inputs.seed-cache != ''
+        uses: actions/cache/restore@v6
+        with:
+          key: ${{ inputs.seed-cache }}
+          path: |
+            ${{ runner.temp }}/openai-math/lean/.lake/build
+            ${{ runner.temp }}/openai-math/lean/.lake/packages/lemmata/lean/.lake/build
+            ${{ runner.temp }}/openai-math/lean/.lake/packages/fixed-point-theorems/.lake/build
+      - name: Download upstream prerequisites produced by this run
+        if: inputs.restore-frontier
+        uses: actions/download-artifact@v8
+        with:
+          pattern: frontier-*
+          path: ${{ runner.temp }}/frontier
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: packet-base-${{ github.run_attempt }}-inputs
+          path: ${{ runner.temp }}/packet-base
+          merge-multiple: true
+      - name: Load this run's verified prerequisites
+        run: |
+          shopt -s nullglob
+          for archive in "$RUNNER_TEMP"/frontier/*/modules.tar.zst; do
+            tar --zstd --no-same-owner --no-same-permissions -xf "$archive" -C "$RUNNER_TEMP/openai-math/lean"
+          done
+          tar --zstd --no-same-owner --no-same-permissions -xf "$RUNNER_TEMP/packet-base/packet.tar.zst" -C "$RUNNER_TEMP/openai-math/lean"
+      - name: Build this proof from its source
+        env:
+          PROOF_PART: ${{ matrix.part }}
+        run: |
+          cd "$RUNNER_TEMP/openai-math/lean"
+          bash "$GITHUB_WORKSPACE/verification/openai_packet/build.sh" "$PROOF_PART" "$RUNNER_TEMP/packet.tar.zst"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packet-part-${{ github.run_attempt }}-${{ matrix.part }}
+          path: ${{ runner.temp }}/packet.tar.zst
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7

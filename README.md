@@ -79,7 +79,7 @@ where $f_r(N)$ denotes the largest size of a set avoiding the required $r$ integ
 
 On pushes and pull requests, GitHub Actions builds the pinned OpenAI sunflower theorem and checks all three unconditional declarations. Lean Comparator compares statement-only exports against a challenge generated from the pinned FC source. Lean checks that each proof has the exact FC type, and `#print axioms` enforces the allowlist of `propext`, `Classical.choice`, and `Quot.sound`. `leanchecker` replays this repository's compiled declarations using the pinned imports. [GitHub workflow](.github/workflows/lean.yml) · [Comparator check](verification/Compare.lean)
 
-Parallel runners build modules whose imports are already cached. The registered-packet module gets its own runner and a longer build window. Long builds enable compressed swap where the runner supports it. The final build merges the outputs and resumes from the saved cache if a runner stops. The workflow requires the reduction audit, the Comparator check, and proof replay for all three unconditional declarations. [Parallel build](.github/workflows/frontier.yml) · [Final audit](.github/workflows/comparator.yml)
+Parallel runners build independent modules whose prerequisites are available. Three jobs check the parts of the registered-packet proof from source and upload the compiled outputs from that workflow run. The audit assembles those proofs and checks the sunflower-dependent declarations. Long builds use compressed swap when available. [Parallel build](.github/workflows/frontier.yml) · [Registered-packet proofs](.github/workflows/registered-packet.yml) · [Final audit](.github/workflows/comparator.yml)
 
 ### Certification within 90 days
 
@@ -89,9 +89,10 @@ The checked-in local audit passed on Lean 4.34.1. It compiled some upstream modu
 
 ### Reproduce the verification
 
-With elan installed, build Comparator and its exporter at commit `fd5d5bc` using `lake +leanprover/lean4:v4.34.1 build Comparator lean4export`. Then run the following from the `lean/` directory of OpenAI's checkout at `3344da5`. The first full run builds the sunflower theorem's dependencies. [Pinned Comparator](https://github.com/leanprover/comparator/tree/fd5d5bcf14177b187f66d4502071268d877887c3) · [Pinned OpenAI checkout](https://github.com/openai/math/tree/3344da59991ed94f9ba711217b29c1d760badfa6/lean)
+With elan installed, build Comparator and its exporter at commit `fd5d5bc` using `lake +leanprover/lean4:v4.34.1 build Comparator lean4export`. Then run the following from the `lean/` directory of a clean OpenAI checkout at `3344da5`. The installer applies the same source split as CI. The first full run builds the sunflower theorem's dependencies. [Pinned Comparator](https://github.com/leanprover/comparator/tree/fd5d5bcf14177b187f66d4502071268d877887c3) · [Pinned OpenAI checkout](https://github.com/openai/math/tree/3344da59991ed94f9ba711217b29c1d760badfa6/lean)
 
 ```sh
+python3 /path/to/erdos535/verification/openai_packet/install.py .
 lake update
 lake exe cache get Mathlib
 lake build +OAI.Combinatorics.Sunflower.FixedBase:olean

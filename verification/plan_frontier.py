@@ -8,7 +8,7 @@ import re
 
 
 TARGET = "OAI.Combinatorics.Sunflower.FixedBase"
-LONG_MODULE = "OAI.Computability.BorderVNP.DiagonalCalendarGuardedRegisteredPacket"
+PACKET_MODULE = "OAI.Computability.BorderVNP.DiagonalCalendarGuardedRegisteredPacket"
 IMPORT = re.compile(r"(?:(?:public|meta|private)\s+)*import\s+(?:all\s+)?([\w.]+)")
 COMMENTS = re.compile(r"/-|-/|--|\n")
 
@@ -72,7 +72,7 @@ def ready_modules(root):
 
 
 def partition(ready, count=12):
-    regular = {module: weight for module, weight in ready.items() if module != LONG_MODULE}
+    regular = {module: weight for module, weight in ready.items() if not module.startswith(PACKET_MODULE)}
     buckets = [[] for _ in range(min(count, len(regular)))]
     weights = [0] * len(buckets)
     for module in sorted(regular, key=lambda name: (-regular[name], name)):
@@ -83,8 +83,6 @@ def partition(ready, count=12):
         {"slot": index, "targets": " ".join(reversed(modules)), "budget": "35m", "timeout": 65}
         for index, modules in enumerate(buckets, 1)
     ]
-    if LONG_MODULE in ready:
-        jobs.append({"slot": "registered-packet", "targets": LONG_MODULE, "budget": "330m", "timeout": 355})
     return jobs
 
 

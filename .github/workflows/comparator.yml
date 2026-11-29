@@ -86,6 +86,21 @@ jobs:
             [[ -f "$archive" ]] || continue
             tar --zstd --no-same-owner --no-same-permissions -xf "$archive" -C "$RUNNER_TEMP/openai-math/lean"
           done
+      - name: Download registered-packet proofs checked by this run
+        uses: actions/download-artifact@v8
+        with:
+          pattern: packet-*-${{ github.run_attempt }}-*
+          path: ${{ runner.temp }}/checked-packet
+      - name: Merge the verified packet build outputs
+        run: |
+          cd "$RUNNER_TEMP/openai-math/lean"
+          for part in base-inputs part-Rule part-Receipt part-Kept; do
+            artifact="packet-${part%-*}-$GITHUB_RUN_ATTEMPT-${part##*-}"
+            tar --zstd --no-same-owner --no-same-permissions -xf "$RUNNER_TEMP/checked-packet/$artifact/packet.tar.zst"
+          done
+          # Force this run to check the assembly of its independently built proofs.
+          prefix=.lake/build/lib/lean/OAI/Computability/BorderVNP/DiagonalCalendarGuardedRegisteredPacket
+          rm -f -- "$prefix.olean" "$prefix.olean.server" "$prefix.olean.private"
       - name: Build the upstream sunflower theorem
         id: upstream
         env:
