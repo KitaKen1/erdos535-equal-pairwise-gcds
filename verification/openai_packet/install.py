@@ -9,6 +9,7 @@ from pathlib import Path
 MODULE = "OAI.Computability.BorderVNP.DiagonalCalendarGuardedRegisteredPacket"
 SOURCE_HASH = "58d0a5f05ba338b2fb58212644e6af551e2514274d6b08c471645d2e6faa6b51"
 GUARD_MODULE = "OAI.Computability.BorderVNP.DiagonalGuardedPreparedColumn"
+OWNED_BANK_MODULE = "OAI.Computability.BorderVNP.DiagonalPreparedOwnedJoin"
 GUARD_HASH = "a7b9eb36bbe1fc7b4781b6349bc62378fc0b9afa170e3b2ee87b67a2c8dbfebe"
 PARTS = {"Rule": "rule", "Receipt": "receipt", "Kept": "kept"}
 OPTIONS = """set_option maxHeartbeats 0
@@ -26,7 +27,7 @@ def guard_source(root: Path) -> str:
     start = text.index("def ChosenReader.GuardedPreparedColumn")
     end = text.index("/-- The packet on a checked decoder", start)
     header = text[:start]
-    header = f"import {GUARD_MODULE}\n" + header.split("\n", 1)[1]
+    header = f"import {GUARD_MODULE}\nimport {OWNED_BANK_MODULE}\n" + header.split("\n", 1)[1]
     original = text[start:end]
     generalized = original.replace(
         "def ChosenReader.GuardedPreparedColumn",
